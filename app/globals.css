@@ -98,12 +98,38 @@ select:hover, input:hover { border-color: var(--ink-2); }
 input[type="number"] { width: 92px; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .check input { width: 17px; height: 17px; accent-color: var(--series-1); }
-.chips { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.chips legend { padding: 0; margin-bottom: 4px; font-size: 0.8125rem; color: var(--ink-2); }
-.chips label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; }
-.chips label:hover { border-color: var(--ink-2); }
-.chips label:has(:checked) { border-color: var(--series-1); background: var(--series-1-wash); font-weight: 600; }
-.chips input { width: 16px; height: 16px; margin: 0; accent-color: var(--series-1); }
+.ask { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px 14px; align-items: start; }
+.ask .picker { width: 100%; }
+.ask-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+.ask-line .field:first-child { width: 260px; }
+.ask-line .field select { max-width: none; }
+.ask-line .field input { width: 130px; }
+.ask :disabled { opacity: 0.5; cursor: not-allowed; }
+.ask .problem { grid-column: 1 / -1; }
+.answers { display: grid; gap: inherit; transition: opacity 0.15s; }
+.answers[data-stale="true"] { opacity: 0.3; }
+.statpicker { position: relative; }
+.statbox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; }
+.statbox button { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 4px; font-size: 0.9375rem; color: var(--ink); cursor: pointer; background: none; }
+.statbox i { font-style: normal; color: var(--ink-2); }
+.statbox .tag { background: var(--series-1-wash); font-weight: 600; }
+.statbox .tag:hover i { color: var(--ink); }
+.statbox .more { flex: 1; justify-content: space-between; min-width: 120px; color: var(--ink-2); }
+.statbox .more:hover { color: var(--ink); }
+.scrim { position: fixed; inset: 0; z-index: 19; }
+.statmenu { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(100%, 640px); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px #0000002e; color: var(--ink); font-size: 0.9375rem; }
+.statmenu-body { display: grid; gap: 14px; padding: 14px; max-height: min(530px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
+.statmenu h3, .statmenu legend { font-stretch: normal; letter-spacing: normal; margin: 0 0 6px; padding: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
+.statmenu fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr)); }
+.statmenu fieldset label { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 8px; border-radius: 5px; cursor: pointer; }
+.statmenu fieldset label:hover { background: var(--page); }
+.statmenu input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--series-1); }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.quick button { min-height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 5px; background: none; color: inherit; font-size: 0.875rem; cursor: pointer; }
+.quick button:hover { border-color: var(--ink-2); }
+.quick button[aria-pressed="true"] { border-color: var(--series-1); background: var(--series-1-wash); font-weight: 600; }
+.statmenu-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 0.8125rem; }
+.statmenu-foot .btn { min-height: 34px; }
 .problem { color: var(--bad); }
 .problem:empty { display: none; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-decoration: none; font-weight: 600; }
@@ -236,6 +262,11 @@ input[type="number"] { width: 92px; }
   .figures { margin-left: 0; }
   .compare > div { grid-template-columns: 1fr 84px 1fr; }
   .side .track { display: none; }
+  .ask { grid-template-columns: minmax(0, 1fr); }
+  .ask-line { display: grid; grid-template-columns: 1fr 1fr; }
+  .ask-line .field:first-child, .ask-line .field input { width: 100%; }
+  .ask-line .btn { grid-column: 1 / -1; }
+  .statmenu fieldset { grid-template-columns: 1fr 1fr; }
   .gamelist a { grid-template-columns: 1fr 100px 1fr; padding: 12px; }
   .gamelist .full { display: none; }
   .gamelist .abbr { display: inline; }

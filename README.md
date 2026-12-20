@@ -26,7 +26,7 @@ Specifications
 
 ## Installation
 
-If you would like to run this application locally, please download the repository (Node 22.9 or newer is needed) and run npm install, npm run backfill, npm run ingest and then npm run dev. No accounts or keys are needed: without a database, the statistics are saved to a local file of about 95 MB.
+If you would like to run this application locally, please download the repository and run npm install, npm run backfill, npm run ingest and then npm run dev. No accounts or keys are needed: without a database, the statistics are saved to a local file of about 95 MB.
 
 ## What I Learned
 

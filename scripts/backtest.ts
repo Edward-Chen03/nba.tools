@@ -1,12 +1,13 @@
 /**
  * Scores the Foresight model on past games, using only what was known before each tip-off.
  *   npm run backtest            score the current constants on the last two seasons
- *   npm run backtest -- --tune  also search for better constants on the three seasons before that
+ *   npm run backtest -- --fit   also refit the spreads on the three seasons before that (quick)
+ *   npm run backtest -- --tune  refit the spreads and the half-lives (slower)
  * Combinations of stats are scored on a sample of the same games. Lines are set at 70%, 100% and 130% of the player's average so far, for players with 10+ games.
  */
 import { query } from "../lib/db";
 import {
-  PARAMS, STAT_KEYS, atLeast, opponentFactor, project, statValue,
+  DOUBLE_STATS, MILESTONES, PARAMS, STAT_KEYS, atLeast, doubleFigures, doublesDistribution, opponentFactor, project, statValue,
   type Params, type StatKey, type StatLine,
 } from "../lib/foresight";
 import { easternDate, seasonForDate } from "../lib/season";
@@ -79,8 +80,12 @@ function add(s: Score, p: number, hit: boolean) {
 }
 
 type Keys = readonly StatKey[];
-/** Every way to add two or more stats together. */
-const COMBOS: StatKey[][] = Array.from({ length: 2 ** STAT_KEYS.length }, (_, n) => STAT_KEYS.filter((_, i) => n & (1 << i))).filter((k) => k.length > 1);
+/** Every pair, plus every larger mix of the six main stats. */
+const MAIN = STAT_KEYS.slice(0, 6);
+const COMBOS: StatKey[][] = [
+  ...STAT_KEYS.flatMap((a, i) => STAT_KEYS.slice(i + 1).map((b) => [a, b])),
+  ...Array.from({ length: 2 ** MAIN.length }, (_, n) => MAIN.filter((_, i) => n & (1 << i))).filter((k) => k.length > 2),
+];
 const predict = (c: Case, keys: Keys, params: Params) =>
   project(c.history, keys, { home: !!c.game.home, backToBack: c.backToBack, opponentFactor: c.opp(keys) }, params);
 
@@ -112,13 +117,13 @@ function score(cases: Case[], key: Keys, params: Params) {
   return { model, season, last10, bins };
 }
 
-function tune(cases: Case[]): Params {
+function tune(cases: Case[], halfLives: boolean): Params {
   let best: Params = PARAMS;
   const loss = (params: Params, keys: readonly StatKey[]) =>
     keys.reduce((a, k) => { const s = score(cases, [k], params).model; return a + s.log / s.n; }, 0);
   const keys: StatKey[] = ["pts", "reb", "ast"];
   let low = Infinity;
-  for (const minutesHalfLife of [1, 1.5, 2, 3]) {
+  if (halfLives) for (const minutesHalfLife of [1, 1.5, 2, 3]) {
     for (const rateHalfLife of [12, 15, 20]) {
       for (const steadyMinutes of [0.2, 0.35, 0.5]) {
         const params = { ...best, minutesHalfLife, rateHalfLife, steadyMinutes };
@@ -127,16 +132,18 @@ function tune(cases: Case[]): Params {
       }
     }
   }
-  const alpha = { ...best.alpha };
-  for (const k of STAT_KEYS) {
-    let lowest = Infinity;
-    for (const a of [0.02, 0.05, 0.08, 0.1, 0.12, 0.15, 0.18, 0.22, 0.27, 0.33, 0.4]) {
-      const l = loss({ ...best, alpha: { ...alpha, [k]: a } }, [k]);
-      if (l < lowest) [lowest, alpha[k]] = [l, a];
-    }
-  }
-  const shared: Record<string, number> = {};
   const means = cases.map((c) => STAT_KEYS.map((k) => predict(c, [k], best).mean));
+  const alpha = { ...best.alpha };
+  STAT_KEYS.forEach((k, i) => {
+    const lines = cases.map((c) => linesFor(c, [k]));
+    let lowest = Infinity;
+    for (const a of [0.01, 0.02, 0.03, 0.05, 0.08, 0.1, 0.12, 0.15, 0.18, 0.22, 0.27, 0.33, 0.4, 0.5, 0.65, 0.8, 1]) {
+      const s = newScore();
+      cases.forEach((c, n) => lines[n].forEach((line) => add(s, atLeast(means[n][i], a, line), c.game[k] >= line)));
+      if (s.log < lowest) [lowest, alpha[k]] = [s.log, a];
+    }
+  });
+  const shared: Record<string, number> = {};
   STAT_KEYS.forEach((a, i) => STAT_KEYS.slice(i + 1).forEach((b) => {
     const j = STAT_KEYS.indexOf(b);
     let together = 0, scale = 0;
@@ -152,11 +159,12 @@ function tune(cases: Case[]): Params {
 async function main() {
   const now = seasonForDate(easternDate());
   const rows = await query<Row>(
-    `SELECT player_id, game_id, season, date, home, team_id, opp_id, min, pts, reb, ast, tpm, stl, blk
+    `SELECT player_id, game_id, season, date, home, team_id, opp_id, min, ${STAT_KEYS.join(", ")}
      FROM player_games WHERE season >= ? AND type IN (2, 3, 5) ORDER BY date, game_id`, [now - 5]);
   let params = PARAMS;
-  if (process.argv.includes("--tune")) {
-    params = tune(buildCases(rows, new Set([now - 4, now - 3, now - 2]), 8));
+  const halfLives = process.argv.includes("--tune");
+  if (halfLives || process.argv.includes("--fit")) {
+    params = tune(buildCases(rows, new Set([now - 4, now - 3, now - 2]), 8), halfLives);
     console.log("Best constants on the tuning seasons:", JSON.stringify(params));
   }
   const test = buildCases(rows, new Set([now - 1, now]), 1);
@@ -173,7 +181,7 @@ async function main() {
     merge(single, bins);
   }
 
-  const sample = test.filter((_, i) => i % 6 === 0);
+  const sample = test.filter((_, i) => i % 10 === 0);
   const results = COMBOS.map((keys) => ({ keys, ...score(sample, keys, params) }));
   const mean = (pick: (r: (typeof results)[number]) => Score, m: "brier" | "log") => (results.reduce((a, r) => a + pick(r)[m] / pick(r).n, 0) / results.length).toFixed(4);
   const wins = results.filter((r) => r.model.log / r.model.n < Math.min(r.season.log / r.season.n, r.last10.log / r.last10.n)
@@ -185,6 +193,22 @@ async function main() {
     console.log(`  largest average miss: ${r.keys.join("+")} ${(100 * r.e).toFixed(1)} points`);
   }
   results.forEach((r) => merge(combined, r.bins));
+
+  for (const m of Object.values(MILESTONES)) {
+    const model = newScore(), season = newScore(), last10 = newScore(), bins = empty();
+    for (const c of test) {
+      const spread = doublesDistribution(DOUBLE_STATS.map((k) => predict(c, [k], params)));
+      const p = spread.slice(m.need).reduce((a, b) => a + b, 0), hit = doubleFigures(c.game) >= m.need;
+      const current = c.history.filter((g) => g.season === c.game.season);
+      const rate = (games: Row[]) => games.filter((g) => doubleFigures(g) >= m.need).length / games.length;
+      add(model, p, hit);
+      add(season, rate(current), hit);
+      add(last10, rate(current.slice(-10)), hit);
+      merge(bins, bins.map((_, i) => (i === Math.min(9, Math.floor(p * 10)) ? { n: 1, p, hits: hit ? 1 : 0 } : { n: 0, p: 0, hits: 0 })));
+    }
+    console.log(`\n${m.name}: Brier ${[model, season, last10].map((s) => (s.brier / s.n).toFixed(4)).join(" ")}; log loss ${[model, season, last10].map((s) => (s.log / s.n).toFixed(4)).join(" ")} (model, season, last 10)`);
+    console.log("  " + bins.filter((b) => b.n).map((b) => `said ${((100 * b.p) / b.n).toFixed(0)}% happened ${((100 * b.hits) / b.n).toFixed(0)}% (${b.n})`).join("; "));
+  }
 
   for (const [name, bins] of [["single stats", single], ["combinations", combined]] as const) {
   console.log(`\nCalibration, ${name}: when the model said X, how often did it happen?`);

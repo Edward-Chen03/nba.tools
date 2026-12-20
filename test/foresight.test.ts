@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
-import { atLeast, distribution, opponentFactor, parseStats, project, type StatLine } from "../lib/foresight";
+import { atLeast, distribution, doublesDistribution, opponentFactor, parseStats, project, type StatLine } from "../lib/foresight";
 
-const game = (min: number, pts: number): StatLine => ({ min, pts, reb: 5, ast: 5, tpm: 2, stl: 1, blk: 0 });
+const game = (min: number, pts: number): StatLine => ({
+  min, pts, reb: 5, ast: 5, tpm: 2, stl: 1, blk: 0, tov: 2, fgm: 7, fga: 15, tpa: 5, ftm: 3, fta: 4, orb: 1, drb: 4, pf: 2,
+});
 const neutral = { home: true, backToBack: false, opponentFactor: 1 };
 
 test("the distribution is complete and has the requested mean", () => {
@@ -39,6 +41,19 @@ test("a combination projects to the sum of its parts", () => {
 });
 
 test("stats in the URL are cleaned up", () => {
-  expect(parseStats("ast,pts,nope,pts")).toEqual(["pts", "ast"]);
+  expect(parseStats("ast,pts,nope,pts")).toEqual(["ast", "pts"]);
   expect(parseStats("")).toEqual([]);
+});
+
+test("a combination does not depend on the order it was built in", () => {
+  const history = Array.from({ length: 12 }, (_, i) => game(30, 18 + i));
+  expect(project(history, ["tpm", "pts"], neutral).alpha).toBeCloseTo(project(history, ["pts", "tpm"], neutral).alpha, 10);
+});
+
+test("double-figure chances are complete and follow the projections", () => {
+  const of = (...means: number[]) => doublesDistribution(means.map((mean) => ({ mean, alpha: 0.1 })));
+  expect(of(25, 12, 9, 1, 1).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
+  const double = (d: number[]) => d.slice(2).reduce((a, b) => a + b, 0);
+  expect(double(of(25, 13, 9, 1, 1))).toBeGreaterThan(double(of(25, 6, 4, 1, 1)));
+  expect(double(of(25, 0, 0, 0, 0))).toBe(0);
 });

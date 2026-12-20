@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { query } from "./db";
+import { STAT_KEYS, type StatKey } from "./foresight";
 import type { LeagueRow, PlayerSeason } from "./metrics";
 import { searchKey } from "./search";
 import { easternDate } from "./season";
@@ -134,11 +135,11 @@ export const getStandings = cached("standings", (season: number) =>
 export const getNextGame = cached("next-game", async (teamId: number, today: string) =>
   (await query<Game>(`${GAMES} WHERE g.date >= ? AND g.status = 'scheduled' AND ? IN (g.home_id, g.away_id) ORDER BY g.start_utc LIMIT 1`, [today, teamId]))[0] ?? null);
 
-export interface Allowed { opp_id: number; games: number; pts: number; reb: number; ast: number; tpm: number; stl: number; blk: number }
+export type Allowed = { opp_id: number; games: number } & Record<StatKey, number>;
 /** What each team has allowed this season. */
-export const getAllowed = cached("allowed", (season: number) =>
+export const getAllowed = cached("allowed-all-stats", (season: number) =>
   query<Allowed>(
-    `SELECT opp_id, COUNT(*) AS games, SUM(pts) AS pts, SUM(reb) AS reb, SUM(ast) AS ast, SUM(tpm) AS tpm, SUM(stl) AS stl, SUM(blk) AS blk
+    `SELECT opp_id, COUNT(*) AS games, ${STAT_KEYS.map((k) => `SUM(${k}) AS ${k}`).join(", ")}
      FROM team_games WHERE season = ? AND type IN (2, 3, 5) GROUP BY opp_id`, [season]));
 
 export const getLastUpdate = cached("last-update", async () =>
