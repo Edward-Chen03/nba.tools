@@ -1,0 +1,39 @@
+name: Daily stats
+
+on:
+  schedule:
+    # After the last West Coast game, then again in case GitHub drops or delays the first run.
+    - cron: "30 9 * * *"
+    - cron: "30 13 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: daily-stats
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write # only for the keep-alive step
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ingest
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      # GitHub switches off schedules in public repositories after 60 days without activity.
+      # Enabling the workflow again is meant to keep it running through the off-season.
+      - name: Keep the schedule alive
+        if: always()
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
