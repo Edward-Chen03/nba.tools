@@ -60,13 +60,14 @@ export const findPlayers = cached("find", async (f: PlayerFilter) => {
 });
 
 export interface PlayerOption { id: number; name: string; team: string | null; headshot: string | null; last_season: number | null }
-/** Type-ahead: current players first, then the most recent. */
-export const suggestPlayers = cached("suggest", (q: string, activeOnly: boolean) => {
+const SUGGEST_SIZE = 30;
+/** Type-ahead: current players first, then the most recent. The id settles ties, so pages never overlap. */
+export const suggestPlayers = cached("suggest", (q: string, activeOnly: boolean, offset: number) => {
   const words = searchKey(q).replace(/[%_]/g, "").split(/\s+/).filter(Boolean).slice(0, 5);
   return query<PlayerOption>(
     `SELECT p.id, p.name, t.abbr AS team, p.headshot, p.last_season FROM players p LEFT JOIN teams t ON t.id = p.team_id
      WHERE p.last_season IS NOT NULL ${activeOnly ? "AND p.active = 1" : ""} ${words.map(() => "AND p.search LIKE ?").join(" ")}
-     ORDER BY p.active DESC, p.last_season DESC, p.name LIMIT 12`, words.map((w) => `%${w}%`));
+     ORDER BY p.active DESC, p.last_season DESC, p.name, p.id LIMIT ? OFFSET ?`, [...words.map((w) => `%${w}%`), SUGGEST_SIZE, offset]);
 });
 
 export const getPlayerSeasons = cached("player-seasons", (id: number) =>

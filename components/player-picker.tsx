@@ -1,7 +1,13 @@
 "use client";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { PlayerOption } from "@/lib/queries";
 import { Face } from "./face";
+
+async function search(text: string, activeOnly: boolean, offset: number, signal: AbortSignal): Promise<PlayerOption[]> {
+  const res = await fetch(`/api/players?q=${encodeURIComponent(text)}${activeOnly ? "&active=1" : ""}&offset=${offset}`, { signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
 
 /** Type-ahead player search, following the ARIA combobox pattern. */
 export function PlayerPicker({ label, selected, onSelect, activeOnly = false }: {
@@ -11,28 +17,48 @@ export function PlayerPicker({ label, selected, onSelect, activeOnly = false }: 
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
-  const [found, setFound] = useState<{ text: string; options: PlayerOption[] } | null>(null);
+  const [found, setFound] = useState<{ text: string; options: PlayerOption[]; done: boolean } | null>(null);
+  // The request for the next page, if one is running. A new search or closing the list cancels it.
+  const more = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/players?q=${encodeURIComponent(text)}${activeOnly ? "&active=1" : ""}`, { signal: abort.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setFound({ text, options: await res.json() });
+        const options = await search(text, activeOnly, 0, abort.signal);
+        more.current?.abort();
+        more.current = null;
+        setFound({ text, options, done: !options.length });
         setIndex(0);
       } catch (err) {
         if (!abort.signal.aborted) {
           console.error("Player search failed", err);
-          setFound({ text, options: [] });
+          setFound({ text, options: [], done: true });
         }
       }
     }, 120);
-    return () => { clearTimeout(timer); abort.abort(); };
+    return () => { clearTimeout(timer); abort.abort(); more.current?.abort(); more.current = null; };
   }, [text, open, activeOnly]);
 
   const options = found?.options ?? [];
+  /** Adds the next page to the list. An empty page means the end. */
+  const loadMore = async () => {
+    if (!found || found.done || found.text !== text || more.current) return;
+    const abort = more.current = new AbortController();
+    try {
+      const page = await search(text, activeOnly, found.options.length, abort.signal);
+      if (abort.signal.aborted) return;
+      const known = new Set(found.options.map((p) => p.id));
+      const fresh = page.filter((p) => !known.has(p.id));
+      setFound({ text, options: [...found.options, ...fresh], done: !fresh.length });
+    } catch (err) {
+      // The list stays as it is, and scrolling again retries.
+      if (!abort.signal.aborted) console.error("Loading more players failed", err);
+    } finally {
+      if (more.current === abort) more.current = null;
+    }
+  };
   const choose = (p: PlayerOption) => { setOpen(false); setText(""); onSelect(p); };
 
   return (
@@ -51,7 +77,10 @@ export function PlayerPicker({ label, selected, onSelect, activeOnly = false }: 
             else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               setOpen(true);
-              if (options.length) setIndex((index + (e.key === "ArrowDown" ? 1 : options.length - 1)) % options.length);
+              if (!options.length) return;
+              const next = (index + (e.key === "ArrowDown" ? 1 : options.length - 1)) % options.length;
+              setIndex(next);
+              document.getElementById(`${id}-${options[next].id}`)?.scrollIntoView({ block: "nearest" });
             } else if (e.key === "Enter" && open && options[index] && found?.text === text) {
               e.preventDefault();
               choose(options[index]);
@@ -59,10 +88,13 @@ export function PlayerPicker({ label, selected, onSelect, activeOnly = false }: 
           }}
         />
         {open && found && (
-          <ul className="options" id={`${id}-list`} role="listbox" aria-label={label}>
+          <ul className="options" id={`${id}-list`} role="listbox" aria-label={label}
+            // Keeps focus in the input, so dragging the scrollbar does not close the list.
+            onMouseDown={(e) => e.preventDefault()}
+            onScroll={(e) => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) loadMore(); }}>
             {options.map((p, i) => (
               <li key={p.id} id={`${id}-${p.id}`} role="option" aria-selected={i === index}
-                onMouseEnter={() => setIndex(i)} onMouseDown={(e) => { e.preventDefault(); choose(p); }}>
+                onMouseEnter={() => setIndex(i)} onMouseDown={() => choose(p)}>
                 <Face name={p.name} src={p.headshot} size={28} />
                 <span>{p.name}</span>
                 <span>{p.team ?? p.last_season}</span>
