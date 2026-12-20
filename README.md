@@ -1,8 +1,11 @@
 <h1 align="center"> NBA.Tools </h1> <br>
+<p align="center">
+https://nbatools-one.vercel.app
+</p>
 
 ## Introduction
 
-nba.tools is an NBA analytics platform with player, team and game statistics for every season since 1993-94, updated automatically every morning. It features customizable data visualizations, player comparisons and probability predictions for a player's next game. It is a full rebuild of [the original MERN version](https://github.com/Edward-Chen03/nba.tools-outdated-).
+nba.tools is an NBA analytics platform with player, team and game statistics for every season since 1993-94, updated automatically every morning. It features customizable data visualizations, player comparisons and probability predictions for a player's next game.
 
 ## Features/Specifications
 
@@ -24,8 +27,6 @@ Specifications
 ## Installation
 
 If you would like to run this application locally, please download the repository (Node 22.9 or newer is needed) and run npm install, npm run backfill, npm run ingest and then npm run dev. No accounts or keys are needed: without a database, the statistics are saved to a local file of about 95 MB.
-
-To use a Turso database instead, add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN to a .env file before running the commands.
 
 ## What I Learned
 

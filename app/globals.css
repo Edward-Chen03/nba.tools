@@ -158,6 +158,21 @@ input[type="number"] { width: 92px; }
 .score b { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 1.0625rem; }
 .score .lost { color: var(--ink-2); font-weight: 400; }
 .score .lost b { font-weight: 400; }
+.gamelist { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.gamelist li + li { border-top: 1px solid var(--line); }
+.gamelist a { display: grid; grid-template-columns: 1fr 120px 1fr 190px; align-items: center; gap: 4px 12px; padding: 12px 18px; text-decoration: none; }
+.gamelist a:hover { background: var(--page); }
+.gamelist a:focus-visible { outline-offset: -2px; }
+.gamelist .away, .gamelist .home { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gamelist .away { flex-direction: row-reverse; text-align: right; }
+.gamelist .result { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.gamelist .result.muted { display: block; text-align: center; font-size: 0.875rem; }
+.gamelist .result > :first-child { text-align: right; }
+.gamelist .result i { color: var(--ink-2); font-style: normal; }
+.gamelist .won { font-weight: 650; }
+.gamelist .lost { color: var(--ink-2); }
+.gamelist .when { text-align: right; }
+.gamelist .abbr { display: none; }
 
 /* Leaders */
 .leaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 40px; }
@@ -221,5 +236,9 @@ input[type="number"] { width: 92px; }
   .figures { margin-left: 0; }
   .compare > div { grid-template-columns: 1fr 84px 1fr; }
   .side .track { display: none; }
+  .gamelist a { grid-template-columns: 1fr 100px 1fr; padding: 12px; }
+  .gamelist .full { display: none; }
+  .gamelist .abbr { display: inline; }
+  .gamelist .when { grid-column: 1 / -1; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

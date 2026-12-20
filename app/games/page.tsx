@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DatePicker } from "@/components/date-picker";
-import { Scores } from "@/components/scores";
+import { GameList } from "@/components/scores";
 import { longDate } from "@/lib/dates";
 import { text } from "@/lib/params";
 import { getGamesOn, getLastPlayedDate, getNearbyDates, today } from "@/lib/queries";
@@ -23,7 +23,7 @@ export default async function Games({ searchParams }: PageProps<"/games">) {
           {near.next && <Link className="btn icon" href={`/games?date=${near.next}`} aria-label="Next day with games">→</Link>}
         </div>
       </div>
-      {games.length ? <Scores games={games} /> : <p className="empty">No games on this date.</p>}
+      {games.length ? <GameList games={games} /> : <p className="empty">No games on this date.</p>}
     </>
   );
 }
