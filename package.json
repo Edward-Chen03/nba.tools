@@ -11,7 +11,8 @@
     "ingest": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/daily.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "backtest": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/backtest.ts"
+    "backtest": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/backtest.ts",
+    "backtest:teams": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/backtest-matchups.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

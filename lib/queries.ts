@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { query } from "./db";
 import { STAT_KEYS, type StatKey } from "./foresight";
+import type { Result } from "./matchup";
 import type { LeagueRow, PlayerSeason } from "./metrics";
 import { searchKey } from "./search";
 import { easternDate } from "./season";
@@ -142,6 +143,24 @@ export const getAllowed = cached("allowed-all-stats", (season: number) =>
   query<Allowed>(
     `SELECT opp_id, COUNT(*) AS games, ${STAT_KEYS.map((k) => `SUM(${k}) AS ${k}`).join(", ")}
      FROM team_games WHERE season = ? AND type IN (2, 3, 5) GROUP BY opp_id`, [season]));
+
+/** Every finished game of a season, oldest first, for team ratings. */
+export const getResults = cached("results", (season: number) =>
+  query<Result & { id: number }>(
+    `SELECT id, date, home_id, away_id, home_score, away_score FROM games
+     WHERE season = ? AND status = 'final' AND home_score IS NOT NULL ORDER BY date, id`, [season]));
+
+/** The next scheduled game between two teams, either way round. */
+export const getNextMeeting = cached("next-meeting", async (a: number, b: number, today: string) =>
+  (await query<Game>(
+    `${GAMES} WHERE g.date >= ? AND g.status = 'scheduled' AND ((g.home_id = ? AND g.away_id = ?) OR (g.home_id = ? AND g.away_id = ?))
+     ORDER BY g.start_utc LIMIT 1`, [today, a, b, b, a]))[0] ?? null);
+
+/** Each team's last game before a date, to tell a back-to-back. */
+export const getLastPlayed = cached("last-played-before", async (a: number, b: number, date: string) =>
+  query<{ team_id: number; date: string }>(
+    `SELECT t.id AS team_id, (SELECT MAX(date) FROM games WHERE date < ?1 AND t.id IN (home_id, away_id) AND status != 'postponed') AS date
+     FROM teams t WHERE t.id IN (?2, ?3)`, [date, a, b]));
 
 export const getLastUpdate = cached("last-update", async () =>
   (await query<{ t: string | null }>("SELECT MAX(finished_at) AS t FROM ingest_runs WHERE status = 'ok'"))[0].t);

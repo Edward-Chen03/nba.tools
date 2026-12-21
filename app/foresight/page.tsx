@@ -10,8 +10,26 @@ import {
 } from "@/lib/foresight";
 import { integer, text } from "@/lib/params";
 import { getAllowed, getNextGame, getPlayer, getRecentGames, getSeasons, today } from "@/lib/queries";
+import { MatchupView } from "./matchup-view";
 
-export const metadata: Metadata = { title: "Foresight", description: "The chance a player reaches a stat line in their next game." };
+export const metadata: Metadata = { title: "Foresight", description: "The chance a player reaches a stat line in their next game, or a team wins a head-to-head game." };
+
+function Header({ teams }: { teams: boolean }) {
+  return (
+    <div>
+      <h1>Foresight</h1>
+      <p className="muted" style={{ maxWidth: "62ch" }}>
+        {teams
+          ? "The chance one team beats another, from ratings built on every result this season, home court and rest."
+          : "The chance a player reaches a number in their next game, from recent form, the opponent, venue and rest."}
+      </p>
+      <nav className="tabs" aria-label="What to predict" style={{ marginTop: 14 }}>
+        <Link href="/foresight" aria-current={teams ? undefined : "page"}>Player</Link>
+        <Link href="/foresight?view=teams" aria-current={teams ? "page" : undefined}>Team vs team</Link>
+      </nav>
+    </div>
+  );
+}
 
 type Side = "over" | "under" | "exactly";
 /** "25 or more", "over 24.5" */
@@ -33,6 +51,9 @@ function percent(p: number, kind: "exactly" | "milestone" | "single" | "combined
 
 export default async function Foresight({ searchParams }: PageProps<"/foresight">) {
   const params = await searchParams;
+  if (text(params.view) === "teams") {
+    return <><Header teams /><MatchupView params={params} /></>;
+  }
   const player = await getPlayer(integer(params.player, 0));
   const askedStat = text(params.stat);
   const milestone: Milestone | null = isMilestone(askedStat) ? askedStat : null;
@@ -48,10 +69,7 @@ export default async function Foresight({ searchParams }: PageProps<"/foresight"
 
   const page = (result: React.ReactNode) => (
     <>
-      <div>
-        <h1>Foresight</h1>
-        <p className="muted" style={{ maxWidth: "62ch" }}>The chance a player reaches a number in their next game, from recent form, the opponent, venue and rest.</p>
-      </div>
+      <Header teams={false} />
       <ForesightForm asked={{ player: player && { id: player.id, name: player.name }, stats, milestone, side, line: milestone || line === null ? "" : String(line) }}>{result}</ForesightForm>
     </>
   );

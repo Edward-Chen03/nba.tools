@@ -140,6 +140,9 @@ input[type="number"] { width: 92px; }
 .tabs button { background: none; border: 0; padding: 9px 13px; cursor: pointer; color: var(--ink-2); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs button:hover { color: var(--ink); }
 .tabs button[aria-pressed="true"] { color: var(--ink); font-weight: 650; border-color: var(--ink); }
+.tabs a { padding: 9px 13px; color: var(--ink-2); white-space: nowrap; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); font-weight: 650; border-color: var(--ink); }
 [data-pending="true"] { opacity: 0.55; transition: opacity 0.15s 0.1s; }
 
 /* Player type-ahead */
@@ -256,6 +259,12 @@ input[type="number"] { width: 92px; }
 /* Foresight */
 .answer { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 28px; align-items: center; }
 .chance { font-size: clamp(3.5rem, 11vw, 5.5rem); font-weight: 750; font-stretch: var(--condensed); line-height: 1; }
+.matchup-ask { grid-template-columns: minmax(0, 1fr); }
+.matchup-ask .ask-line .field { width: 240px; }
+.matchup-chances { display: grid; gap: 10px; }
+.matchup-chances .pair { display: flex; gap: 28px; }
+.matchup-chances .pair > div { display: grid; gap: 6px; }
+.steps { display: grid; gap: 10px; margin: 0; padding-left: 1.2em; max-width: 70ch; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px; align-items: start; }
 @media (max-width: 760px) {
   .answer { grid-template-columns: 1fr; }
@@ -266,6 +275,8 @@ input[type="number"] { width: 92px; }
   .ask-line { display: grid; grid-template-columns: 1fr 1fr; }
   .ask-line .field:first-child, .ask-line .field input { width: 100%; }
   .ask-line .btn { grid-column: 1 / -1; }
+  .matchup-ask .ask-line { grid-template-columns: 1fr; }
+  .matchup-ask .ask-line .field { width: 100%; }
   .statmenu fieldset { grid-template-columns: 1fr 1fr; }
   .gamelist a { grid-template-columns: 1fr 100px 1fr; padding: 12px; }
   .gamelist .full { display: none; }
